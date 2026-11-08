@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 11.2
-Stable tag: 2.8.5
+Stable tag: 2.8.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,10 @@ The logged-in wishlist is included in WordPress personal-data exports and remove
 3. Settings: the store connection and your API key.
 
 == Changelog ==
+
+= 2.8.6 =
+* Copies installed from agenticcart.ai now get their updates from WordPress.org, like every other install.
+* No change in what the plugin does.
 
 = 2.8.5 =
 * New name and description on WordPress.org: AgenticCart – Sell in ChatGPT, Claude & Gemini for WooCommerce.

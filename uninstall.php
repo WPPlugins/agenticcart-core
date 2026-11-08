@@ -72,6 +72,7 @@ function agenticcart_uninstall_current_site($options, $cron_hooks) {
         as_unschedule_all_actions('agenticcart_run_background_sync', array(), 'agenticcart');
     }
 
+    // Left by the self-hosted updater of 2.2.0 to 2.8.5 on copies installed from agenticcart.ai.
     delete_transient('agenticcart_update_info');
     delete_transient('agenticcart_catalog_status');
 
