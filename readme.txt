@@ -1,24 +1,29 @@
-=== AgenticCart Core ===
+=== AgenticCart – Sell in ChatGPT, Claude & Gemini for WooCommerce ===
 Contributors: agenticcart
-Tags: woocommerce, ecommerce, ai, sync
+Tags: ai, chatbot, mcp, product feed, agentic commerce
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 11.2
-Stable tag: 2.8.4
+Stable tag: 2.8.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Connects your WooCommerce catalog to AgenticCart, a hosted AI storefront that answers shopper questions and guides them toward checkout.
+Sell your WooCommerce products inside ChatGPT, Claude and Gemini, with AI-ready product data, product feeds and checkout in your own shop.
 
 == Description ==
 
-AgenticCart Core is the WooCommerce side of [AgenticCart](https://agenticcart.ai), a hosted service that turns your product catalog into a storefront shoppers can talk to. The plugin reads your catalog, keeps it in sync with the service, and lets the storefront add products to a wishlist or cart and prepare checkout in your store.
+Shoppers ask ChatGPT, Claude and Gemini what to buy. [AgenticCart](https://agenticcart.ai) puts your WooCommerce catalog there: it prepares every product for AI assistants - the right category, real attributes, a clear summary - and delivers it where shoppers ask.
 
-The plugin is the connector. The storefront itself, the AI, and the dashboard run on AgenticCart's servers, which means an AgenticCart account is required for the plugin to do anything useful. See "External services" below for exactly what that involves.
+* **Your own app in ChatGPT and Claude.** Your store gets its own MCP server on your AI domain, such as ai.yourbrand.com, published under your name as an app in ChatGPT and a connector in Claude.
+* **Product feeds for Google Shopping, Gemini and ChatGPT.** A Google feed for Google Shopping, AI Mode and Gemini, and a feed in OpenAI's format for ChatGPT shopping, which OpenAI admits stores to.
+* **An AI storefront on your own domain**, such as chat.yourbrand.com, which you can also show in your shop as a shopping assistant.
+* **Checkout in your shop.** Shoppers fill a cart in the conversation and pay in your WooCommerce checkout, and your AgenticCart reports show the revenue each AI assistant brings.
 
-= What it does =
+This plugin is the WooCommerce side of AgenticCart. It syncs your catalog, carries the cart into your checkout and reports the orders AI assistants brought in. The AI, the feeds and the dashboard run on AgenticCart's servers, so an AgenticCart account is required. See "External services" below for exactly what that involves.
+
+= What the plugin does =
 
 * **Catalog sync.** Bulk-syncs products, variations, attributes, images, categories and stock to your AgenticCart integration, then keeps them current as you edit them in WooCommerce.
 * **Store profile.** Sends the store settings the storefront needs to present you correctly: shop name and URL, currency, weight and dimension units, country and business address fields, and your terms, privacy and returns page URLs.
@@ -70,6 +75,14 @@ The plugin sends no data until a store administrator deliberately enters a conne
 
 Yes. The plugin is a connector to a hosted service; on its own it has nothing to sync to. Creating an account and connecting a store is free to try - see agenticcart.ai for current plans.
 
+= How do my products get into ChatGPT, Claude and Gemini? =
+
+Through AgenticCart, once your catalog has synced: ChatGPT and Claude through your store's own app, an MCP server on your AI domain; Gemini and Google Shopping through a Google product feed you add in Google Merchant Center; and ChatGPT shopping through a feed in OpenAI's format, which OpenAI admits stores to. Any shopper can also use your AI storefront on your own domain.
+
+= Do shoppers pay inside ChatGPT? =
+
+No. Shoppers fill a cart in the conversation and arrive in your WooCommerce checkout with the whole cart. WooCommerce computes prices, tax, shipping and stock as usual, and payment happens in your store.
+
 = What happens to my product data? =
 
 It is stored in your AgenticCart integration and used to answer shopper questions about your catalog. The exact fields are listed under "External services" above, and the handling is described in the privacy policy linked there.
@@ -103,6 +116,10 @@ The logged-in wishlist is included in WordPress personal-data exports and remove
 3. Settings: the store connection and your API key.
 
 == Changelog ==
+
+= 2.8.5 =
+* New name and description on WordPress.org: AgenticCart – Sell in ChatGPT, Claude & Gemini for WooCommerce.
+* No change in what the plugin does.
 
 = 2.8.4 =
 * The plugin screens show the new AgenticCart logo.

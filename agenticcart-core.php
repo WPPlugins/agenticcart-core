@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: AgenticCart Core
+ * Plugin Name: AgenticCart – Sell in ChatGPT, Claude & Gemini for WooCommerce
  * Plugin URI: https://agenticcart.ai
- * Description: Connects WooCommerce to the AgenticCart hosted AI storefront for catalog sync, wishlist, cart and checkout actions.
- * Version: 2.8.4
+ * Description: Sell your WooCommerce products inside ChatGPT, Claude and Gemini through AgenticCart: catalog sync, cart hand-off to your checkout and order reports.
+ * Version: 2.8.5
  * Author: AgenticCart
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
