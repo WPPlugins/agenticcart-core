@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 11.2
-Stable tag: 2.8.6
+Stable tag: 2.8.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,9 @@ The logged-in wishlist is included in WordPress personal-data exports and remove
 3. Settings: the store connection and your API key.
 
 == Changelog ==
+
+= 2.8.7 =
+* Products that only sit in WooCommerce's default category ("Uncategorized") are no longer sent with that category. Your ChatGPT feed then carries the product category AgenticCart assigned instead.
 
 = 2.8.6 =
 * Copies installed from agenticcart.ai now get their updates from WordPress.org, like every other install.

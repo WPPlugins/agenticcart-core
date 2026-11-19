@@ -443,6 +443,11 @@ class AgenticCart_Bulk_Processor {
         $this->product_visibility_terms = [];
         $this->product_types = [];
 
+        // WooCommerce files every product without a category under its default
+        // category ("Uncategorized", named in the site's language). It says
+        // nothing about the product, so it is marked and AgenticCart leaves it out.
+        $default_category_id = (int) get_option('default_product_cat', 0);
+
         // Sort results into appropriate caches
         foreach ($taxonomy_results as $row) {
             $object_id = $row->object_id;
@@ -452,12 +457,16 @@ class AgenticCart_Bulk_Processor {
                     if (!isset($this->product_categories[$object_id])) {
                         $this->product_categories[$object_id] = [];
                     }
-                    $this->product_categories[$object_id][] = [
+                    $category = [
                         'id' => (int) $row->term_id,
                         'name' => $row->name,
                         'slug' => $row->slug,
                         'parent' => (int) $row->parent,
                     ];
+                    if ($default_category_id > 0 && (int) $row->term_id === $default_category_id) {
+                        $category['is_default'] = true;
+                    }
+                    $this->product_categories[$object_id][] = $category;
                     break;
 
                 case 'product_tag':
