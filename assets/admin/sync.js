@@ -18,6 +18,10 @@
     var cfg = agenticcartSync;
     var t = cfg.i18n || {};
 
+    function num(value) {
+        return (Number(value) || 0).toLocaleString(document.documentElement.lang || undefined);
+    }
+
     $(document).ready(function() {
         var pollInterval = null;
         var isRunning = false;
@@ -43,12 +47,11 @@
             return fallback;
         }
 
-        // Built from nodes rather than an HTML string: the label is translated
-        // text and must never be parsed as markup.
+        // Only the label changes, and only as text: it is translated and must
+        // never be parsed as markup. The icon beside it stays.
         function setStartButton(disabled, loading, label) {
-            $btnStart.prop('disabled', disabled).toggleClass('loading', loading).empty()
-                .append($('<span>').addClass('dashicons dashicons-update'))
-                .append(document.createTextNode(' ' + label));
+            $btnStart.prop('disabled', disabled).toggleClass('loading', loading)
+                .find('.agc-btn-l').text(label);
         }
 
         $btnStart.on('click', function() {
@@ -119,8 +122,9 @@
                     pollInterval = setTimeout(pollProgress, 1000);
                 }
             } else if (data.status === 'completed' || data.status === 'partial') {
-                $indicator.addClass(data.status === 'partial' ? 'error' : 'completed');
-                $statusText.text(data.status === 'partial' ? t.planLimitStopped : t.syncCompleted);
+                var clean = data.status === 'completed' && !(Number(data.errors) > 0);
+                $indicator.addClass(clean ? 'completed' : 'error');
+                $statusText.text(data.status === 'partial' ? t.planLimitStopped : (clean ? t.syncCompleted : t.syncWithErrors));
                 setStartButton(false, false, t.startSync);
                 $btnClear.show();
                 showCompleted(data);
@@ -160,28 +164,14 @@
             // Swap the completion header when the sync was capped by the plan
             // limit, so the user sees a clear "partial" state rather than a
             // green success screen that implies everything went through.
-            if (data.plan_limit_reached) {
-                $('#completed-icon-wrap').css('background', 'var(--ac-warning-light, #fef3c7)');
-                $('#completed-icon')
-                    .removeClass('dashicons-yes-alt').addClass('dashicons-warning')
-                    .css('color', 'var(--ac-warning, #b45309)');
-                $('#completed-title').text(t.planLimitStopped);
-                if (data.plan_limit_error) {
-                    $('#plan-limit-message').text(String(data.plan_limit_error));
-                }
-                $('#plan-limit-banner').show();
-            } else {
-                $('#completed-icon-wrap').css('background', 'var(--ac-success-light)');
-                $('#completed-icon')
-                    .removeClass('dashicons-warning').addClass('dashicons-yes-alt')
-                    .css('color', 'var(--ac-success)');
-                $('#completed-title').text(t.syncCompletedTitle);
-                $('#plan-limit-banner').hide();
+            if (data.plan_limit_reached && data.plan_limit_error) {
+                $('#plan-limit-message').text(String(data.plan_limit_error));
             }
+            $('#plan-limit-banner').toggle(!!data.plan_limit_reached);
 
-            $('#completed-synced').text(data.synced || 0);
-            $('#completed-skipped').text(data.skipped || 0);
-            $('#completed-errors').text(data.errors || 0);
+            $('#completed-synced').text(num(data.synced));
+            $('#completed-skipped').text(num(data.skipped));
+            $('#completed-errors').text(num(data.errors));
             $('#completed-duration').text(data.elapsed_formatted || '--');
 
             if (data.errors > 0 && data.errors_detail && data.errors_detail.length > 0) {
@@ -214,16 +204,16 @@
             var percentage = Math.min(100, Math.max(0, Number(data.percentage) || 0));
             $('#progress-bar').css('width', percentage + '%');
             $('#progress-percent').text(percentage + '%');
-            $('.ac-progress[role="progressbar"]').attr('aria-valuenow', percentage);
+            $('.agc-meter[role="progressbar"]').attr('aria-valuenow', percentage);
             $('#stat-elapsed').text(data.elapsed_formatted || '--');
             $('#stat-eta').text(data.eta_formatted || '--');
             $('#stat-speed').text((data.products_per_second || 0).toFixed(1));
             $('#stat-memory').text(data.memory_current_formatted || '--');
-            $('#stat-processed').text(data.processed || 0);
-            $('#stat-total').text(data.total || 0);
-            $('#stat-synced').text(data.synced || 0);
-            $('#stat-skipped').text(data.skipped || 0);
-            $('#stat-errors').text(data.errors || 0);
+            $('#stat-processed').text(num(data.processed));
+            $('#stat-total').text(num(data.total));
+            $('#stat-synced').text(num(data.synced));
+            $('#stat-skipped').text(num(data.skipped));
+            $('#stat-errors').text(num(data.errors));
             $('#stat-batch').text(data.current_batch || 0);
             $('#stat-batches').text(data.total_batches || 0);
             $('#stat-peak').text(data.memory_peak_formatted || '--');

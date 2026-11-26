@@ -10,8 +10,8 @@
  * removed in favour of a bulk-sync-only model when the server's incremental
  * endpoint was retired, and are back because the server side came back better.
  * Delta payloads are now consumed by CollectionManager::refreshCurated(), which
- * re-runs the mapper, refreshes the search row, patches the Qdrant payload the
- * chat filters on, and re-queues the embedding. Nothing here needs to know any
+ * re-runs the mapper, refreshes the search row and hands the change to the
+ * catalog index the chat searches. Nothing here needs to know any
  * of that — it just has to send the change.
  *
  * Hooks:

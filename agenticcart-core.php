@@ -3,7 +3,7 @@
  * Plugin Name: AgenticCart – Sell in ChatGPT, Claude & Gemini for WooCommerce
  * Plugin URI: https://agenticcart.ai
  * Description: Sell your WooCommerce products inside ChatGPT, Claude and Gemini through AgenticCart: catalog sync, cart hand-off to your checkout and order reports.
- * Version: 2.8.7
+ * Version: 2.9.0
  * Author: AgenticCart
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
  * WC requires at least: 8.0
- * WC tested up to: 11.2
+ * WC tested up to: 11.3
  */
 
 // Exit if accessed directly
@@ -84,6 +84,11 @@ class AgenticCart_Core {
         // Schedule cron on plugin activation
         register_activation_hook(AGENTICCART_PLUGIN_FILE, array($this, 'schedule_license_cron'));
 
+        // Show the overview once after the merchant activated the plugin by hand
+        register_activation_hook(AGENTICCART_PLUGIN_FILE, array($this, 'remember_activation'));
+        add_action('admin_init', array($this, 'open_overview_once'));
+        add_filter('plugin_action_links_' . plugin_basename(AGENTICCART_PLUGIN_FILE), array($this, 'plugin_links'));
+
         // Clear cron on plugin deactivation
         register_deactivation_hook(AGENTICCART_PLUGIN_FILE, array($this, 'clear_license_cron'));
 
@@ -92,6 +97,50 @@ class AgenticCart_Core {
         add_action('admin_init', array($this, 'add_privacy_policy_content'));
         add_filter('wp_privacy_personal_data_exporters', array($this, 'register_personal_data_exporter'));
         add_filter('wp_privacy_personal_data_erasers', array($this, 'register_personal_data_eraser'));
+    }
+
+    /**
+     * A single, deliberate activation opens the overview; updates, bulk and network activations do not.
+     *
+     * @param bool $network_wide Activated for a whole network.
+     */
+    public function remember_activation($network_wide = false) {
+        if (!$network_wide && is_admin() && !wp_doing_ajax() && get_option('agenticcart_integration_token', '') === '') {
+            set_transient('agenticcart_activated', 1, MINUTE_IN_SECONDS);
+        }
+    }
+
+    /**
+     * Open the overview once after activation.
+     */
+    public function open_overview_once() {
+        if (!get_transient('agenticcart_activated')) {
+            return;
+        }
+        delete_transient('agenticcart_activated');
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only decides whether to redirect; WordPress sets it after its own checked bulk action.
+        if (wp_doing_ajax() || isset($_GET['activate-multi']) || is_network_admin() || !current_user_can('manage_woocommerce') || !$this->is_woocommerce_active()) {
+            return;
+        }
+        wp_safe_redirect(admin_url('admin.php?page=agenticcart'));
+        exit;
+    }
+
+    /**
+     * Link in the plugin list.
+     *
+     * @param array $links Existing links.
+     * @return array
+     */
+    public function plugin_links($links) {
+        if (!$this->is_woocommerce_active() || !current_user_can('manage_woocommerce')) {
+            return $links;
+        }
+        $connected = get_option('agenticcart_integration_token', '') !== '';
+        $label = $connected ? __('Settings', 'agenticcart-core') : __('See your preview', 'agenticcart-core');
+        $page = $connected ? 'agenticcart-settings' : 'agenticcart';
+        array_unshift($links, '<a href="' . esc_url(admin_url('admin.php?page=' . $page)) . '">' . esc_html($label) . '</a>');
+        return $links;
     }
 
     /**
@@ -154,7 +203,7 @@ class AgenticCart_Core {
         ) . '</p>';
 
         wp_add_privacy_policy_content(
-            __('AgenticCart Core', 'agenticcart-core'),
+            __('AgenticCart', 'agenticcart-core'),
             wp_kses_post($policy_text)
         );
     }
@@ -164,7 +213,7 @@ class AgenticCart_Core {
      */
     public function register_personal_data_exporter($exporters) {
         $exporters['agenticcart-core'] = array(
-            'exporter_friendly_name' => __('AgenticCart Core', 'agenticcart-core'),
+            'exporter_friendly_name' => __('AgenticCart', 'agenticcart-core'),
             'callback' => array($this, 'export_personal_data'),
         );
 
@@ -186,7 +235,7 @@ class AgenticCart_Core {
             $product_ids = array_values(array_filter(array_map('absint', $wishlist)));
             $data[] = array(
                 'group_id' => 'agenticcart-core',
-                'group_label' => __('AgenticCart Core', 'agenticcart-core'),
+                'group_label' => __('AgenticCart', 'agenticcart-core'),
                 'item_id' => 'agenticcart-wishlist-' . (int) $user->ID,
                 'data' => array(
                     array(
@@ -205,7 +254,7 @@ class AgenticCart_Core {
      */
     public function register_personal_data_eraser($erasers) {
         $erasers['agenticcart-core'] = array(
-            'eraser_friendly_name' => __('AgenticCart Core', 'agenticcart-core'),
+            'eraser_friendly_name' => __('AgenticCart', 'agenticcart-core'),
             'callback' => array($this, 'erase_personal_data'),
         );
 
@@ -330,7 +379,7 @@ class AgenticCart_Core {
     public function woocommerce_missing_notice() {
         ?>
         <div class="error">
-            <p><?php esc_html_e('AgenticCart Core requires WooCommerce to be installed and active.', 'agenticcart-core'); ?></p>
+            <p><?php esc_html_e('AgenticCart needs WooCommerce to be installed and active.', 'agenticcart-core'); ?></p>
         </div>
         <?php
     }
@@ -586,7 +635,7 @@ class AgenticCart_Core {
             return array(
                 'success' => false,
                 'valid' => false,
-                'error' => __('API key is required', 'agenticcart-core')
+                'error' => __('Enter your license key.', 'agenticcart-core')
             );
         }
 
@@ -714,7 +763,7 @@ class AgenticCart_Core {
                 'valid' => false,
                 'source' => 'never_verified',
                 'data' => null,
-                'warning' => __('License has not been verified. Please save settings to verify.', 'agenticcart-core')
+                'warning' => __('Your license key has not been checked yet. Save it again under Settings.', 'agenticcart-core')
             );
         }
 
@@ -724,7 +773,7 @@ class AgenticCart_Core {
                 'valid' => false,
                 'source' => 'invalid_timestamp',
                 'data' => null,
-                'warning' => __('License verification timestamp is invalid. Please verify again.', 'agenticcart-core')
+                'warning' => __('The last license check could not be read. Save your license key again under Settings.', 'agenticcart-core')
             );
         }
 
@@ -749,14 +798,14 @@ class AgenticCart_Core {
             if (!empty($last_error)) {
                 $warning = sprintf(
                     /* translators: %s: license verification error message. */
-                    __('License verification failed: %s. Using cached license data.', 'agenticcart-core'),
+                    __('The last license check failed: %s. Your store keeps working for now.', 'agenticcart-core'),
                     $last_error['error']
                 );
             } else {
                 $days_since = floor($time_since_verification / 86400);
                 $warning = sprintf(
                     /* translators: %d: number of days since the last license verification. */
-                    __('License was last verified %d days ago. Re-verification pending.', 'agenticcart-core'),
+                    __('Your license was last checked %d days ago. The next check runs on its own.', 'agenticcart-core'),
                     $days_since
                 );
             }
@@ -774,7 +823,7 @@ class AgenticCart_Core {
             'valid' => false,
             'source' => 'expired',
             'data' => null,
-            'warning' => __('License verification expired. Please check your internet connection and re-verify.', 'agenticcart-core')
+            'warning' => __('Your license could not be checked for 7 days. Make sure your server can reach agenticcart.ai, then save the key again.', 'agenticcart-core')
         );
     }
 

@@ -1,16 +1,16 @@
 <?php
 /**
- * Layout Start Partial
- * Modern sidebar layout wrapper
+ * Head of every AgenticCart screen: brand, tabs, connection state.
+ *
+ * The tabs replace the second sidebar the plugin had beside WordPress' own menu.
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-// Get current page for active nav state.
-$agenticcart_current_page = 'agenticcart';
 $current_screen = function_exists('get_current_screen') ? get_current_screen() : null;
+$agenticcart_current_page = 'agenticcart';
 $agenticcart_current_screen_id = ($current_screen && !empty($current_screen->id)) ? (string) $current_screen->id : '';
 
 if (strpos($agenticcart_current_screen_id, 'agenticcart-sync') !== false) {
@@ -19,88 +19,51 @@ if (strpos($agenticcart_current_screen_id, 'agenticcart-sync') !== false) {
     $agenticcart_current_page = 'agenticcart-settings';
 }
 
-// Get license status
-$agenticcart_license_status = get_option('agenticcart_license_status', '');
-$agenticcart_has_license = !empty(get_option('agenticcart_api_key', ''));
-$agenticcart_store_connected = !empty(get_option('agenticcart_integration_token', ''));
+$agenticcart_head_connected = !empty(get_option('agenticcart_integration_token', ''));
+$agenticcart_head_has_key = trim((string) get_option('agenticcart_api_key', '')) !== '';
+$agenticcart_head_status = (string) get_option('agenticcart_license_status', '');
+
+if (!$agenticcart_head_connected) {
+    $agenticcart_head_chip = array('warn', __('Not connected', 'agenticcart-core'));
+} elseif (!$agenticcart_head_has_key) {
+    $agenticcart_head_chip = array('warn', __('License key missing', 'agenticcart-core'));
+} elseif ($agenticcart_head_status === 'valid') {
+    $agenticcart_head_chip = array('live', __('Connected', 'agenticcart-core'));
+} else {
+    $agenticcart_head_chip = array('warn', __('License needs attention', 'agenticcart-core'));
+}
+
+$agenticcart_tabs = array('agenticcart' => array('home', __('Overview', 'agenticcart-core')));
+if ($agenticcart_head_connected && $agenticcart_head_has_key) {
+    $agenticcart_tabs['agenticcart-sync'] = array('box', __('Products', 'agenticcart-core'));
+}
+$agenticcart_tabs['agenticcart-settings'] = array('gear', __('Settings', 'agenticcart-core'));
 ?>
 
-<div class="ac-wrap">
-    <div class="ac-layout">
-        <!-- Sidebar -->
-        <aside class="ac-sidebar" id="ac-sidebar" aria-label="<?php esc_attr_e('AgenticCart administration', 'agenticcart-core'); ?>">
-            <div class="ac-sidebar-header">
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=agenticcart' ) ); ?>" class="ac-logo">
-                    <img src="<?php echo esc_url( AGENTICCART_PLUGIN_URL . 'assets/images/logo.svg' ); ?>" alt="AgenticCart" class="ac-logo-icon">
-                    <span class="ac-logo-text">AgenticCart</span>
+<div class="agc">
+    <header class="agc-top">
+        <a class="agc-brand" href="<?php echo esc_url(admin_url('admin.php?page=agenticcart')); ?>">
+            <img src="<?php echo esc_url(AGENTICCART_PLUGIN_URL . 'assets/images/logo.svg'); ?>" alt="" width="34" height="34">
+            <span>AgenticCart</span>
+        </a>
+
+        <nav class="agc-tabs" aria-label="<?php esc_attr_e('AgenticCart', 'agenticcart-core'); ?>">
+            <?php foreach ($agenticcart_tabs as $agenticcart_tab_slug => $agenticcart_tab) : ?>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=' . $agenticcart_tab_slug)); ?>"
+                   class="<?php echo esc_attr($agenticcart_current_page === $agenticcart_tab_slug ? 'on' : ''); ?>"
+                   <?php if ($agenticcart_current_page === $agenticcart_tab_slug) : ?>aria-current="page"<?php endif; ?>>
+                    <?php AgenticCart_Admin::icon($agenticcart_tab[0]); ?>
+                    <?php echo esc_html($agenticcart_tab[1]); ?>
                 </a>
-            </div>
+            <?php endforeach; ?>
+        </nav>
 
-            <nav class="ac-sidebar-nav" aria-label="<?php esc_attr_e('AgenticCart navigation', 'agenticcart-core'); ?>">
-                <div class="ac-nav-section">
-                    <div class="ac-nav-label"><?php esc_html_e('Main', 'agenticcart-core'); ?></div>
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=agenticcart' ) ); ?>"
-                       class="ac-nav-item <?php echo esc_attr( $agenticcart_current_page === 'agenticcart' ? 'active' : '' ); ?>"
-                       <?php if ($agenticcart_current_page === 'agenticcart') : ?>aria-current="page"<?php endif; ?>>
-                        <span class="dashicons dashicons-dashboard" aria-hidden="true"></span>
-                        <?php esc_html_e('Dashboard', 'agenticcart-core'); ?>
-                    </a>
-                    <?php if ($agenticcart_store_connected && trim((string) get_option('agenticcart_api_key', '')) !== ''): ?>
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=agenticcart-sync' ) ); ?>"
-                       class="ac-nav-item <?php echo esc_attr( $agenticcart_current_page === 'agenticcart-sync' ? 'active' : '' ); ?>"
-                       <?php if ($agenticcart_current_page === 'agenticcart-sync') : ?>aria-current="page"<?php endif; ?>>
-                        <span class="dashicons dashicons-update" aria-hidden="true"></span>
-                        <?php esc_html_e('Product Sync', 'agenticcart-core'); ?>
-                    </a>
-                    <?php endif; ?>
-                </div>
+        <div class="agc-top-end">
+            <span class="agc-st <?php echo esc_attr($agenticcart_head_chip[0]); ?>"><?php echo esc_html($agenticcart_head_chip[1]); ?></span>
+            <?php if ($agenticcart_head_connected) : ?>
+            <a class="agc-btn agc-btn-ghost agc-btn-sm" href="<?php echo esc_url(AgenticCart_Core::app_url('/app/dashboard')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Open dashboard', 'agenticcart-core'); ?><?php AgenticCart_Admin::icon('ext'); ?></a>
+            <?php endif; ?>
+        </div>
+    </header>
 
-                <?php if ($agenticcart_store_connected): ?>
-                <div class="ac-nav-section">
-                    <div class="ac-nav-label"><?php esc_html_e('Configure', 'agenticcart-core'); ?></div>
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=agenticcart-settings' ) ); ?>"
-                       class="ac-nav-item <?php echo esc_attr( $agenticcart_current_page === 'agenticcart-settings' ? 'active' : '' ); ?>"
-                       <?php if ($agenticcart_current_page === 'agenticcart-settings') : ?>aria-current="page"<?php endif; ?>>
-                        <span class="dashicons dashicons-admin-settings" aria-hidden="true"></span>
-                        <?php esc_html_e('Settings', 'agenticcart-core'); ?>
-                    </a>
-                </div>
-
-                <div class="ac-nav-section">
-                    <div class="ac-nav-label"><?php esc_html_e('WooCommerce', 'agenticcart-core'); ?></div>
-                    <a href="<?php echo esc_url( admin_url( 'edit.php?post_type=product' ) ); ?>" class="ac-nav-item">
-                        <span class="dashicons dashicons-products" aria-hidden="true"></span>
-                        <?php esc_html_e('Products', 'agenticcart-core'); ?>
-                    </a>
-                    <a href="<?php echo esc_url( admin_url( 'edit-tags.php?taxonomy=product_cat&post_type=product' ) ); ?>" class="ac-nav-item">
-                        <span class="dashicons dashicons-category" aria-hidden="true"></span>
-                        <?php esc_html_e('Categories', 'agenticcart-core'); ?>
-                    </a>
-                </div>
-                <?php endif; ?>
-            </nav>
-
-            <div class="ac-sidebar-footer">
-                <div class="ac-status-badge">
-                    <?php if (!$agenticcart_store_connected): ?>
-                        <span class="ac-status-dot warning"></span>
-                        <span><?php esc_html_e('Pairing Required', 'agenticcart-core'); ?></span>
-                    <?php elseif ($agenticcart_license_status === 'valid'): ?>
-                        <span class="ac-status-dot active"></span>
-                        <span><?php esc_html_e('License Active', 'agenticcart-core'); ?></span>
-                    <?php elseif ($agenticcart_has_license): ?>
-                        <span class="ac-status-dot warning"></span>
-                        <span><?php esc_html_e('License Pending', 'agenticcart-core'); ?></span>
-                    <?php else: ?>
-                        <span class="ac-status-dot error"></span>
-                        <span><?php esc_html_e('Not Activated', 'agenticcart-core'); ?></span>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Mobile sidebar overlay -->
-        <div class="ac-sidebar-overlay" id="ac-sidebar-overlay" aria-hidden="true"></div>
-
-        <!-- Main Content -->
-        <main class="ac-main">
+    <main class="agc-main">

@@ -6,7 +6,7 @@
     'use strict';
 
     function isAgenticCartScreen() {
-        return $('.ac-wrap').length > 0;
+        return $('.agc').length > 0;
     }
 
     /**
@@ -34,47 +34,33 @@
     }
 
     function formatConnectCodeInput() {
-        var $input = $('#connect_code');
-        if (!$input.length) {
-            return;
-        }
+        $('#connect_code, #connect_code_other_install').each(function() {
+            var rawValue = String($(this).val() || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+            if (rawValue.length > 4) {
+                rawValue = rawValue.slice(0, 4) + '-' + rawValue.slice(4);
+            }
 
-        var rawValue = String($input.val() || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-        if (rawValue.length > 4) {
-            rawValue = rawValue.slice(0, 4) + '-' + rawValue.slice(4);
-        }
-
-        $input.val(rawValue);
+            $(this).val(rawValue);
+        });
     }
 
     /**
-     * Mobile sidebar toggle. Was an inline <script> in admin/partials/layout-end.php.
+     * Switches save themselves; their Save button is only there without JavaScript.
      */
-    function bindSidebarToggle() {
-        var $sidebar = $('#ac-sidebar');
-        var $overlay = $('#ac-sidebar-overlay');
-        var $toggle = $('#ac-mobile-toggle');
-
-        function setSidebarOpen(open, returnFocus) {
-            $sidebar.toggleClass('open', open);
-            $overlay.toggleClass('open', open);
-            $toggle.attr('aria-expanded', open ? 'true' : 'false');
-            if (!open && returnFocus) {
-                $toggle.trigger('focus');
-            }
-        }
-
-        $toggle.on('click', function() {
-            setSidebarOpen(!$sidebar.hasClass('open'), false);
+    function bindSwitches() {
+        $('.agc').addClass('agc-js');
+        $(document).on('change', '.agc-switch[data-autosave]', function() {
+            $(this).closest('form').find('button.agc-nojs').first().trigger('click');
         });
+    }
 
-        $overlay.on('click', function() {
-            setSidebarOpen(false, false);
-        });
-
-        $(document).on('keydown', function(event) {
-            if (event.key === 'Escape' && $sidebar.hasClass('open')) {
-                setSidebarOpen(false, true);
+    /**
+     * Ask before a connection or a key goes.
+     */
+    function bindConfirms() {
+        $(document).on('submit', 'form[data-confirm]', function(event) {
+            if (!window.confirm($(this).attr('data-confirm'))) {
+                event.preventDefault();
             }
         });
     }
@@ -82,7 +68,7 @@
     function bindIntegrationWarningDismissal() {
         $(document).on('click', '.ac-dismiss-integration-warning', function() {
             var cfg = typeof agenticcartAdmin !== 'undefined' ? agenticcartAdmin : {};
-            $(this).closest('.ac-alert').fadeOut();
+            $(this).closest('.agc-note').fadeOut();
             if (cfg.ajaxUrl && cfg.dismissWarningNonce) {
                 $.post(cfg.ajaxUrl, {
                     action: 'agenticcart_dismiss_integration_warning',
@@ -92,10 +78,78 @@
         });
     }
 
+    /**
+     * The preview before the store is connected: the conversation builds up, the scenes take turns.
+     * Stands still with reduced motion, while the pointer is on it, and once someone picked a scene.
+     */
+    function bindPreview() {
+        var $pv = $('.agc-pv');
+        if (!$pv.length) {
+            return;
+        }
+
+        var scenes = ['chat', 'store', 'feed'];
+        var holds = [500, 900, 1300, 1900, 1500, 3800];
+        var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var picked = false;
+        var timer = null;
+
+        function show(scene) {
+            $pv.attr('data-scene', scene).find('.agc-pv-tabs button').each(function() {
+                $(this).attr('aria-pressed', $(this).attr('data-to') === scene ? 'true' : 'false');
+            });
+        }
+
+        function wait(ms, next) {
+            clearTimeout(timer);
+            timer = setTimeout(function() {
+                if (document.hidden || $pv.is(':hover')) {
+                    wait(600, next);
+                    return;
+                }
+                next();
+            }, ms);
+        }
+
+        function chat(step) {
+            $pv.attr('data-step', step);
+            if (step < holds.length) {
+                wait(holds[step], function() { chat(step + 1); });
+            } else if (!picked) {
+                wait(holds[holds.length - 1], function() { turn(1); });
+            }
+        }
+
+        function turn(index) {
+            show(scenes[index]);
+            if (index === 0) {
+                chat(0);
+            } else {
+                wait(4200, function() { turn((index + 1) % scenes.length); });
+            }
+        }
+
+        $pv.find('.agc-pv-tabs button').on('click', function() {
+            picked = true;
+            clearTimeout(timer);
+            show($(this).attr('data-to'));
+            if ($(this).attr('data-to') === 'chat' && !still) {
+                chat(0);
+            }
+        });
+
+        if (!still) {
+            $pv.addClass('play');
+            turn(0);
+        }
+    }
+
     $(document).ready(function() {
+        bindPreview();
         hideForeignNotices();
         formatConnectCodeInput();
-        bindSidebarToggle();
+        bindSwitches();
+        bindConfirms();
         bindIntegrationWarningDismissal();
 
         if (isAgenticCartScreen() && typeof MutationObserver !== 'undefined') {
@@ -110,7 +164,7 @@
             }
         }
 
-        $(document).on('input', '#connect_code', function() {
+        $(document).on('input', '#connect_code, #connect_code_other_install', function() {
             formatConnectCodeInput();
         });
 

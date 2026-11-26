@@ -2,11 +2,11 @@
 Contributors: agenticcart
 Tags: ai, chatbot, mcp, product feed, agentic commerce
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 WC requires at least: 8.0
-WC tested up to: 11.2
-Stable tag: 2.8.7
+WC tested up to: 11.3
+Stable tag: 2.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,32 +31,32 @@ This plugin is the WooCommerce side of AgenticCart. It syncs your catalog, carri
 * **One-click checkout.** When a shopper checks out from the AgenticCart storefront, the whole cart arrives in your WooCommerce cart and the shopper lands on your checkout. WooCommerce computes prices, tax, shipping and stock as usual; payment happens in your store.
 * **Revenue per AI assistant.** Orders that came through AgenticCart, or that WooCommerce's own order attribution traces to an AI assistant, are reported so your AgenticCart reports show revenue per assistant and channel. Other orders are never sent.
 * **Better product data in your own shop (optional).** Product facts AgenticCart's AI found in your product data - colour, material, pattern, size, gender, age group, brand - plus an SEO meta description and a short description can be written back into your products, so Google for WooCommerce, your shop search and search engines use them too. Only after you switch it on and approve it in your AgenticCart dashboard, only into fields that are still empty, and every change can be undone. Titles, descriptions, GTINs, prices and images are never changed.
-* **Shopping assistant on your site (optional).** A switch on the settings page adds the AgenticCart assistant to your store's pages as a small launcher. It is off until you turn it on and is never shown on the cart or checkout page.
+* **Shopping assistant on your site (optional).** A switch under Settings adds the AgenticCart assistant to your store's pages as a small launcher. It is off until you turn it on and is never shown on the cart or checkout page.
 * **Background processing.** Large catalogs sync in batches through a background job, with progress shown in the WordPress admin, so a sync never depends on a browser tab staying open.
 
 = What you need =
 
-An AgenticCart account and an API key from your AgenticCart dashboard. WooCommerce 8.0 or newer must be installed and active.
+An AgenticCart account and a license key from your AgenticCart dashboard. WooCommerce 8.0 or newer must be installed and active.
 
 == External services ==
 
 This plugin connects your site to **AgenticCart**, a hosted service operated by AgenticCart (agenticcart.ai). The connection is not optional: without it there is no storefront to sync to, and the plugin has no function.
 
-All requests go to `https://agenticcart.ai` over HTTPS. Depending on the request, the plugin authenticates with the one-time connect code, API key, or integration token stored on your site.
+All requests go to `https://agenticcart.ai` over HTTPS. Depending on the request, the plugin authenticates with the one-time connect code, license key, or integration token stored on your site.
 
 **What is sent, and when:**
 
-* **When you deliberately connect your store** (using a one-time connect code or API key): your site URL and domain, your WordPress and WooCommerce version numbers, the plugin version, and your store profile - shop name, shop URL, currency, weight and dimension units, country, business address, city, postal code, and the URLs of your terms, privacy and returns pages.
-* **Immediately after connecting**: a sample of up to 24 published products, plus your total product and variant counts, so the service can show you a working preview of your storefront before you sync the whole catalog. The sample carries the same product fields as a full sync.
+* **When you deliberately connect your store** (using a one-time connect code or license key): your site URL and domain, your WordPress and WooCommerce version numbers, the plugin version, and your store profile - shop name, shop URL, currency, weight and dimension units, country, business address, city, postal code, and the URLs of your terms, privacy and returns pages.
+* **Immediately after connecting, when the connect code comes from the AgenticCart setup**: a sample of up to 24 published products, plus your total product and variant counts, so the service can show you a working preview of your storefront before you sync the whole catalog. The sample carries the same product fields as a full sync.
 * **When your catalog syncs** (on a full sync you start, and when you add, edit, delete or restock a product): your product data - titles, descriptions, prices, SKUs, stock levels, images, categories, attributes and variations.
 * **When a shopper uses the storefront**: the signed storefront stream key and requesting origin are sent to authorize the action. For the event record, the plugin sends the storefront's pseudonymous session identifier, product ID and title, quantity, action source, store URL and what happened. No shopper name, email address, postal address or payment detail is sent by this plugin.
 * **When a shopper arrives from the storefront's checkout**: the single-use checkout ticket from the link and your integration token, to receive the product IDs and quantities to put in the WooCommerce cart. The ticket is valid for 15 minutes and works once.
 * **When an order AgenticCart brought in is paid, refunded or cancelled** (in the background, never during checkout): only orders checked out from an AgenticCart cart, or traced by WooCommerce's order attribution to an AI assistant such as chatgpt.com or perplexity.ai. Sent: order id and number, status, currency, totals and refunded amount, line items (product and variation id, quantity, line total), the order date, the checkout ticket's hash, and the attribution source type, utm source and medium and the referrer's host name. No name, e-mail address, postal address, phone number or payment detail.
-* **Every 15 minutes and when you press "Apply now", only if you approved write-back in your AgenticCart dashboard** (switch it off under AgenticCart > Settings): the plugin asks AgenticCart for approved product data and then reports, per value, whether it was written, skipped because the field was already filled, or failed. Sent: the AgenticCart ids of these values, the result, the attribute name used and an error text. Received: product ids and the values to write (attribute name and value, brand, SEO meta description, short description). No customer or order data.
+* **Every 15 minutes and when you press "Apply approved data now", only if you approved write-back in your AgenticCart dashboard** (switch it off under AgenticCart > Settings): the plugin asks AgenticCart for approved product data and then reports, per value, whether it was written, skipped because the field was already filled, or failed. Sent: the AgenticCart ids of these values, the result, the attribute name used and an error text. Received: product ids and the values to write (attribute name and value, brand, SEO meta description, short description). No customer or order data.
 * **When you turn on the shopping assistant** (and then at most once a day while an administrator uses the admin): your integration token and site URL, to receive the assistant's public embed token. While it is on, your store's pages load the assistant script from `https://agenticcart.ai/chat.js`, and the conversation runs in an AgenticCart frame: what a shopper types there goes to AgenticCart, as on the hosted storefront.
-* **When your subscription is verified** (on a schedule, and when you save the settings page): your API key, site URL and domain, version information, and the same store-profile fields described above.
+* **When your subscription is verified** (on a schedule, and when you save the settings page): your license key, site URL and domain, version information, and the same store-profile fields described above.
 
-The plugin sends no data until a store administrator deliberately enters a connect code or API key. It sends no visitor data beyond what is listed above.
+The plugin sends no data until a store administrator deliberately enters a connect code or license key. It sends no visitor data beyond what is listed above.
 
 * Service: [https://agenticcart.ai](https://agenticcart.ai)
 * Terms of service: [https://agenticcart.ai/terms](https://agenticcart.ai/terms)
@@ -65,19 +65,19 @@ The plugin sends no data until a store administrator deliberately enters a conne
 == Installation ==
 
 1. Install and activate the plugin. WooCommerce must already be active.
-2. Open **AgenticCart** in the WordPress admin menu.
-3. Enter the one-time connect code from AgenticCart onboarding to pair the store.
-4. Enter the API key from your AgenticCart dashboard and save. The first full catalog sync starts automatically; later full syncs can be started from the **Sync** screen.
+2. Open **AgenticCart** in the WordPress admin menu. Before you connect anything, you see a preview with your own products; it is made on your site and sends nothing.
+3. Enter the one-time connect code from your AgenticCart dashboard (Store settings, Get connect code).
+4. Enter the license key from your AgenticCart dashboard (Account, Plugin license). The first full catalog sync starts automatically; later full syncs can be started from the **Products** screen.
 
 == Frequently Asked Questions ==
 
 = Do I need an AgenticCart account? =
 
-Yes. The plugin is a connector to a hosted service; on its own it has nothing to sync to. Creating an account and connecting a store is free to try - see agenticcart.ai for current plans.
+Yes. The plugin is a connector to a hosted service; on its own it has nothing to sync to. Creating an account and connecting a store is free to try - see [the plans on agenticcart.ai](https://agenticcart.ai/pricing).
 
 = How do my products get into ChatGPT, Claude and Gemini? =
 
-Through AgenticCart, once your catalog has synced: ChatGPT and Claude through your store's own app, an MCP server on your AI domain; Gemini and Google Shopping through a Google product feed you add in Google Merchant Center; and ChatGPT shopping through a feed in OpenAI's format, which OpenAI admits stores to. Any shopper can also use your AI storefront on your own domain.
+Through AgenticCart, once your catalog has synced: ChatGPT and Claude through your store's own app, an MCP server on your AI domain; Gemini and Google Shopping through a Google product feed you add in Google Merchant Center; and ChatGPT shopping through a feed in OpenAI's format, which OpenAI admits stores to. Any shopper can also use your AI storefront on your own domain. The whole picture for WooCommerce, including what WooCommerce itself offers: [Agentic commerce for WooCommerce](https://agenticcart.ai/agentic-commerce/woocommerce).
 
 = Do shoppers pay inside ChatGPT? =
 
@@ -111,11 +111,22 @@ The logged-in wishlist is included in WordPress personal-data exports and remove
 
 == Screenshots ==
 
-1. Dashboard: product, category, brand and review counts, and the first steps.
-2. Product Sync: send your WooCommerce catalog to AgenticCart and see the result.
-3. Settings: the store connection and your API key.
+1. Before you connect: your own products in an AI assistant, made on your site.
+2. Overview: how much of your catalog is synced and offered to AI assistants.
+3. Products: send your whole WooCommerce catalog to AgenticCart and follow the sync.
+4. Settings: the store connection, your license key and what AgenticCart may do in your shop.
 
 == Changelog ==
+
+= 2.9.0 =
+* New: a preview before you connect. The plugin shows your own products the way an AI assistant offers them, and what your product data still lacks. It is made on your site and sends nothing.
+* New look: the AgenticCart screens in WordPress now match the AgenticCart dashboard. One row of tabs instead of a second sidebar, an overview that shows how much of your catalog is synced and offered to AI assistants, and shorter texts.
+* The license key is called license key everywhere, as in the dashboard.
+* The shopping assistant and AI SEO are switched on and off with one click.
+* Fixed: links to your plan, your store settings and your account opened a missing page.
+* Fixed: the screens no longer run past the right edge, and on phones and tablets nothing is hidden any more.
+* Fixed: error notices from WordPress and other plugins are no longer partly hidden on AgenticCart screens.
+* Tested with WordPress 7.2 (release candidate 3), WooCommerce 11.3 and PHP 8.6.
 
 = 2.8.7 =
 * Products that only sit in WooCommerce's default category ("Uncategorized") are no longer sent with that category. Your ChatGPT feed then carries the product category AgenticCart assigned instead.

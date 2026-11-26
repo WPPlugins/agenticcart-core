@@ -75,6 +75,7 @@ function agenticcart_uninstall_current_site($options, $cron_hooks) {
     // Left by the self-hosted updater of 2.2.0 to 2.8.5 on copies installed from agenticcart.ai.
     delete_transient('agenticcart_update_info');
     delete_transient('agenticcart_catalog_status');
+    delete_transient('agenticcart_activated');
 
     // Rate-limit buckets have dynamic HMAC-based names. Remove both values and
     // timeout rows so uninstall leaves no plugin-owned transient behind.

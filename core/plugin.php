@@ -13,6 +13,38 @@ if (!defined('ABSPATH')) {
  */
 class AgenticCart_Admin {
 
+    /** Line icons of the AgenticCart dashboard (24x24, stroke). */
+    private const ICONS = array(
+        'home' => 'M3.5 10.5 12 4l8.5 6.5M5.5 9v10a1 1 0 0 0 1 1H10v-5.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V20h3.5a1 1 0 0 0 1-1V9',
+        'box' => 'M12 3.2 20 7.5v9L12 20.8 4 16.5v-9zM4.3 7.6 12 12l7.7-4.4M12 12v8.6M8 5.4l7.8 4.4',
+        'gear' => 'M4 7h9M17 7h3M4 17h3M11 17h9M12.8 7a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0zM6.8 17a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0z',
+        'spark' => 'M12 3.5c.6 3.8 2.7 5.9 6.5 6.5-3.8.6-5.9 2.7-6.5 6.5-.6-3.8-2.7-5.9-6.5-6.5 3.8-.6 5.9-2.7 6.5-6.5zM18.5 15.5c.3 1.6 1.1 2.4 2.7 2.7-1.6.3-2.4 1.1-2.7 2.7-.3-1.6-1.1-2.4-2.7-2.7 1.6-.3 2.4-1.1 2.7-2.7z',
+        'store' => 'M4.5 9.5V19a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9.5M3.5 6.8 5 4h14l1.5 2.8a2.7 2.7 0 0 1-4.9 1.8 2.7 2.7 0 0 1-3.6 1 2.7 2.7 0 0 1-3.6-1 2.7 2.7 0 0 1-4.9-1.8zM10 20v-5h4v5',
+        'feed' => 'M5 4.5a14.5 14.5 0 0 1 14.5 14.5M5 10.5a8.5 8.5 0 0 1 8.5 8.5M4.6 18a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0z',
+        'wand' => 'm4 20 11-11M13 7l4 4M17 3v3M15.5 4.5h3M20 9v2M19 10h2M9 3v2M8 4h2',
+        'chev' => 'm9 6 6 6-6 6',
+        'ext' => 'M14 4.5h5.5V10M19.5 4.5 11 13M17.5 13.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4.5',
+        'check' => 'M5 12.5l4.5 4.5L19 7.5',
+        'refresh' => 'M19.5 12a7.5 7.5 0 0 1-13.1 5M4.5 12a7.5 7.5 0 0 1 13.1-5M17.8 3.5v3.8H14M6.2 20.5v-3.8H10',
+        'alert' => 'M10.3 4.3 3 17.2A2 2 0 0 0 4.7 20h14.6a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0zM12 9.5v4.5M12 17v.1',
+        'info' => 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0zM12 11v5M12 8v.1',
+    );
+
+    /** The shopping bag of our logo, as a menu icon. WordPress recolours the fill. */
+    private const MENU_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path fill="#a7aaad" fill-rule="evenodd" d="M5.6 7V5.9a4.4 4.4 0 0 1 8.8 0V7h1.9c.8 0 1.4.7 1.3 1.5l-.9 7.5c-.1 1.1-1.1 2-2.3 2H5.6c-1.2 0-2.2-.9-2.3-2l-.9-7.5C2.3 7.7 2.9 7 3.7 7h1.9zm1.6 0h5.6V5.9a2.8 2.8 0 0 0-5.6 0V7zM4.1 8.6l.8 7.2c0 .4.3.6.7.6h8.8c.4 0 .7-.2.7-.6l.8-7.2H4.1z"/></svg>';
+
+    /**
+     * Print one of the line icons. Decorative: the label beside it carries the meaning.
+     *
+     * @param string $name Key of self::ICONS.
+     */
+    public static function icon($name) {
+        if (!isset(self::ICONS[$name])) {
+            return;
+        }
+        printf('<svg class="agc-i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="%s"></path></svg>', esc_attr(self::ICONS[$name]));
+    }
+
     /**
      * Constructor
      */
@@ -38,26 +70,26 @@ class AgenticCart_Admin {
             'manage_woocommerce',                            // Capability
             'agenticcart',                                   // Menu slug
             array($this, 'render_dashboard'),                // Callback
-            'dashicons-cart',                                // Icon
+            'data:image/svg+xml;base64,' . base64_encode(self::MENU_ICON), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The form add_menu_page() documents for SVG icons.
             56                                               // Position (after WooCommerce)
         );
 
-        // Dashboard submenu
+        // Overview submenu
         add_submenu_page(
             'agenticcart',
-            __('Dashboard', 'agenticcart-core'),
-            __('Dashboard', 'agenticcart-core'),
+            __('AgenticCart', 'agenticcart-core'),
+            __('Overview', 'agenticcart-core'),
             'manage_woocommerce',
             'agenticcart',
             array($this, 'render_dashboard')
         );
 
-        // Sync submenu (only show when connected AND API key is configured)
+        // Products submenu (only when connected AND a license key is stored)
         if (trim((string) get_option('agenticcart_integration_token', '')) !== '' && trim((string) get_option('agenticcart_api_key', '')) !== '') {
             add_submenu_page(
                 'agenticcart',
-                __('Product Sync', 'agenticcart-core'),
-                __('Product Sync', 'agenticcart-core'),
+                __('AgenticCart products', 'agenticcart-core'),
+                __('Products', 'agenticcart-core'),
                 'manage_woocommerce',
                 'agenticcart-sync',
                 array($this, 'render_sync')
@@ -67,7 +99,7 @@ class AgenticCart_Admin {
         // Settings submenu
         add_submenu_page(
             'agenticcart',
-            __('Settings', 'agenticcart-core'),
+            __('AgenticCart settings', 'agenticcart-core'),
             __('Settings', 'agenticcart-core'),
             'manage_woocommerce',
             'agenticcart-settings',
@@ -151,7 +183,7 @@ class AgenticCart_Admin {
 
         $api_client = new AgenticCart_API_Client();
         if (!$api_client->has_license_key()) {
-            wp_send_json_error(['error' => __('Please configure your API key first', 'agenticcart-core')]);
+            wp_send_json_error(['error' => __('Add your license key first', 'agenticcart-core')]);
         }
 
         $result = AgenticCart_Background_Sync::start();
@@ -317,17 +349,17 @@ class AgenticCart_Admin {
                 'ajaxUrl' => admin_url('admin-ajax.php'),
                 'nonce'   => wp_create_nonce('agenticcart_sync_nonce'),
                 'i18n'    => array(
-                    'starting'           => __('Starting...', 'agenticcart-core'),
-                    'syncing'            => __('Syncing...', 'agenticcart-core'),
-                    'syncingStatus'      => __('Syncing in progress...', 'agenticcart-core'),
-                    'startSync'          => __('Start Sync', 'agenticcart-core'),
-                    'readyToSync'        => __('Ready to sync', 'agenticcart-core'),
-                    'syncCompleted'      => __('Sync completed', 'agenticcart-core'),
-                    'syncCompletedTitle' => __('Sync Completed!', 'agenticcart-core'),
-                    'planLimitStopped'   => __('Sync stopped - plan limit reached', 'agenticcart-core'),
+                    'starting'           => __('Starting…', 'agenticcart-core'),
+                    'syncing'            => __('Syncing…', 'agenticcart-core'),
+                    'syncingStatus'      => __('Syncing your products', 'agenticcart-core'),
+                    'startSync'          => __('Sync all products', 'agenticcart-core'),
+                    'readyToSync'        => __('Ready', 'agenticcart-core'),
+                    'syncCompleted'      => __('Sync finished', 'agenticcart-core'),
+                    'syncWithErrors'     => __('Sync finished with errors', 'agenticcart-core'),
+                    'planLimitStopped'   => __('Stopped at your plan limit', 'agenticcart-core'),
                     'errorPrefix'        => __('Error: ', 'agenticcart-core'),
                     'unknownError'       => __('Unknown error', 'agenticcart-core'),
-                    'requestFailed'      => __('Request failed', 'agenticcart-core'),
+                    'requestFailed'      => __('The request failed. Try again.', 'agenticcart-core'),
                     /* translators: %s: WooCommerce product ID that failed to sync. */
                     'productLabel'       => __('Product #%s: ', 'agenticcart-core'),
                 ),

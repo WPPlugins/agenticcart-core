@@ -127,7 +127,7 @@ class AgenticCart_API_Client {
         if (empty($this->license_key)) {
             return [
                 'success' => false,
-                'error' => __('License key not configured. Please add your API key in settings.', 'agenticcart-core')
+                'error' => __('No license key yet. Add it under AgenticCart > Settings.', 'agenticcart-core')
             ];
         }
         if (self::host_taken_by_other_site(true)) {
@@ -713,7 +713,7 @@ class AgenticCart_API_Client {
         if (empty($this->license_key)) {
             return [
                 'success' => false,
-                'error' => __('No license key configured', 'agenticcart-core')
+                'error' => __('No license key yet', 'agenticcart-core')
             ];
         }
 
@@ -722,7 +722,7 @@ class AgenticCart_API_Client {
         if (!empty($result['success']) && !empty($result['valid'])) {
             return [
                 'success' => true,
-                'message' => __('API connection successful', 'agenticcart-core')
+                'message' => __('Connection works', 'agenticcart-core')
             ];
         }
 
@@ -731,7 +731,7 @@ class AgenticCart_API_Client {
                 'success' => false,
                 'error' => isset($result['error']) && '' !== $result['error']
                     ? $result['error']
-                    : __('API connection succeeded, but the license key is invalid.', 'agenticcart-core')
+                    : __('The connection works, but the license key is not valid.', 'agenticcart-core')
             ];
         }
 

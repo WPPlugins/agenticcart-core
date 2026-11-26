@@ -1,7 +1,6 @@
 <?php
 /**
- * Product Sync Admin Page
- * Modern SaaS-style design with live stats
+ * Products: run a full sync and follow it.
  */
 
 if (!defined('ABSPATH')) {
@@ -23,8 +22,7 @@ if (isset($_POST['agenticcart_clear_progress']) && check_admin_referer('agenticc
 
 // Get current progress
 $agenticcart_progress = AgenticCart_Background_Sync::get_progress();
-$agenticcart_is_running = !empty($agenticcart_progress) && isset($agenticcart_progress['status']) && 'running' === $agenticcart_progress['status'];
-$agenticcart_show_cleared_notice = isset($_GET['cleared']) && '1' === sanitize_text_field(wp_unslash($_GET['cleared']));
+$agenticcart_show_cleared_notice = isset($_GET['cleared']) && '1' === sanitize_text_field(wp_unslash($_GET['cleared'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a message; nothing is changed.
 
 // Get product count
 $agenticcart_product_counts = wp_count_posts('product');
@@ -37,246 +35,94 @@ $agenticcart_total_products = isset($agenticcart_product_counts->publish) ? (int
 include plugin_dir_path(__FILE__) . 'partials/layout-start.php';
 ?>
 
-<!-- Page Header -->
-<div class="ac-page-header">
-    <h1 class="ac-page-title"><?php esc_html_e('Product Sync', 'agenticcart-core'); ?></h1>
-    <p class="ac-page-description"><?php esc_html_e('Sync your WooCommerce products to AgenticCart', 'agenticcart-core'); ?></p>
-</div>
+<header class="agc-ph">
+    <h1><?php esc_html_e('Products', 'agenticcart-core'); ?></h1>
+    <p><?php esc_html_e('Changes sync when you save a product. Run a full sync after a bulk import, or when something looks out of date.', 'agenticcart-core'); ?></p>
+</header>
 
-<?php include plugin_dir_path(__FILE__) . 'partials/plan-limit-notice.php'; ?>
+<?php
+include plugin_dir_path(__FILE__) . 'partials/plan-limit-notice.php';
+if ($agenticcart_show_cleared_notice) {
+    $agenticcart_note = array('type' => 'success', 'message' => __('The last result is cleared.', 'agenticcart-core'));
+    include plugin_dir_path(__FILE__) . 'partials/note.php';
+}
+?>
 
-<?php if ($agenticcart_show_cleared_notice): ?>
-<div class="ac-alert ac-alert-success">
-    <span class="dashicons dashicons-yes-alt ac-alert-icon"></span>
-    <div class="ac-alert-content">
-        <div class="ac-alert-message"><?php esc_html_e('Sync status cleared.', 'agenticcart-core'); ?></div>
-    </div>
-</div>
-<?php endif; ?>
-
-<!-- Main Sync Card -->
-<div class="ac-card ac-mb-6">
-    <div class="ac-card-header">
-        <div>
-            <div class="ac-sync-status" role="status" aria-live="polite" aria-atomic="true">
-                <span class="ac-sync-indicator" id="sync-indicator" aria-hidden="true"></span>
-                <span id="sync-status-text" style="font-weight: 500;"><?php esc_html_e('Checking...', 'agenticcart-core'); ?></span>
-            </div>
+<section class="agc-card agc-sync" aria-labelledby="sync-status-text">
+    <div class="agc-card-h">
+        <div class="agc-sync-state" role="status" aria-live="polite" aria-atomic="true">
+            <span class="ac-sync-indicator" id="sync-indicator" aria-hidden="true"></span>
+            <h2 id="sync-status-text"><?php esc_html_e('Checking…', 'agenticcart-core'); ?></h2>
         </div>
-        <div style="display: flex; gap: 12px;">
+        <div class="agc-actions">
             <?php if (!$agenticcart_api_client->has_license_key()): ?>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=agenticcart-settings' ) ); ?>" class="ac-btn ac-btn-secondary">
-                    <?php esc_html_e('Configure API Key', 'agenticcart-core'); ?>
-                </a>
+                <a class="agc-btn agc-btn-primary" href="<?php echo esc_url(admin_url('admin.php?page=agenticcart-settings')); ?>"><?php esc_html_e('Add license key', 'agenticcart-core'); ?></a>
             <?php else: ?>
-                <button type="button" id="btn-start-sync" class="ac-btn ac-btn-primary ac-btn-lg" disabled>
-                    <span class="dashicons dashicons-update"></span>
-                    <?php esc_html_e('Start Sync', 'agenticcart-core'); ?>
-                </button>
-                <button type="button" id="btn-clear-status" class="ac-btn ac-btn-ghost" style="display:none;">
-                    <?php esc_html_e('Clear', 'agenticcart-core'); ?>
-                </button>
+                <button type="button" id="btn-clear-status" class="agc-btn agc-btn-ghost" style="display:none;"><?php esc_html_e('Clear result', 'agenticcart-core'); ?></button>
+                <button type="button" id="btn-start-sync" class="agc-btn agc-btn-primary" disabled><?php AgenticCart_Admin::icon('refresh'); ?><span class="agc-btn-l"><?php esc_html_e('Sync all products', 'agenticcart-core'); ?></span></button>
             <?php endif; ?>
         </div>
     </div>
 
-    <div class="ac-card-body">
-        <!-- Progress Section (hidden by default) -->
-        <div id="progress-section" style="display:none;">
-            <!-- Progress Bar -->
-            <div style="margin-bottom: 24px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                    <span class="ac-text-sm ac-text-muted" id="progress-label"><?php esc_html_e('Progress', 'agenticcart-core'); ?></span>
-                    <span class="ac-text-sm" id="progress-percent" style="font-weight: 600;">0%</span>
-                </div>
-                <div class="ac-progress ac-progress-lg"
-                     role="progressbar"
-                     aria-labelledby="progress-label"
-                     aria-valuemin="0"
-                     aria-valuemax="100"
-                     aria-valuenow="0">
-                    <div class="ac-progress-bar" id="progress-bar" style="width: 0%"></div>
-                </div>
-            </div>
-
-            <!-- Stats Grid -->
-            <div class="ac-sync-stats">
-                <div class="ac-sync-stat">
-                    <div class="ac-sync-stat-icon">
-                        <span class="dashicons dashicons-clock"></span>
-                    </div>
-                    <div>
-                        <div class="ac-sync-stat-value" id="stat-elapsed">--</div>
-                        <div class="ac-sync-stat-label"><?php esc_html_e('Elapsed', 'agenticcart-core'); ?></div>
-                    </div>
-                </div>
-                <div class="ac-sync-stat">
-                    <div class="ac-sync-stat-icon">
-                        <span class="dashicons dashicons-backup"></span>
-                    </div>
-                    <div>
-                        <div class="ac-sync-stat-value" id="stat-eta">--</div>
-                        <div class="ac-sync-stat-label"><?php esc_html_e('ETA', 'agenticcart-core'); ?></div>
-                    </div>
-                </div>
-                <div class="ac-sync-stat">
-                    <div class="ac-sync-stat-icon">
-                        <span class="dashicons dashicons-performance"></span>
-                    </div>
-                    <div>
-                        <div class="ac-sync-stat-value" id="stat-speed">--</div>
-                        <div class="ac-sync-stat-label"><?php esc_html_e('Products/sec', 'agenticcart-core'); ?></div>
-                    </div>
-                </div>
-                <div class="ac-sync-stat">
-                    <div class="ac-sync-stat-icon">
-                        <span class="dashicons dashicons-database"></span>
-                    </div>
-                    <div>
-                        <div class="ac-sync-stat-value" id="stat-memory">--</div>
-                        <div class="ac-sync-stat-label"><?php esc_html_e('Memory', 'agenticcart-core'); ?></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Detail Stats -->
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 16px; background: var(--ac-gray-50); border-radius: var(--ac-border-radius);">
-                <div style="display: flex; justify-content: space-between;">
-                    <span class="ac-text-muted"><?php esc_html_e('Processed', 'agenticcart-core'); ?></span>
-                    <span style="font-weight: 600;"><span id="stat-processed">0</span> / <span id="stat-total"><?php echo esc_html( $agenticcart_total_products ); ?></span></span>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <span class="ac-text-muted"><?php esc_html_e('Synced', 'agenticcart-core'); ?></span>
-                    <span style="font-weight: 600; color: var(--ac-success);" id="stat-synced">0</span>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <span class="ac-text-muted"><?php esc_html_e('Skipped', 'agenticcart-core'); ?></span>
-                    <span style="font-weight: 600; color: var(--ac-warning);" id="stat-skipped">0</span>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <span class="ac-text-muted"><?php esc_html_e('Errors', 'agenticcart-core'); ?></span>
-                    <span style="font-weight: 600; color: var(--ac-error);" id="stat-errors">0</span>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <span class="ac-text-muted"><?php esc_html_e('Batch', 'agenticcart-core'); ?></span>
-                    <span style="font-weight: 600;"><span id="stat-batch">0</span> / <span id="stat-batches">0</span></span>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <span class="ac-text-muted"><?php esc_html_e('Peak Memory', 'agenticcart-core'); ?></span>
-                    <span style="font-weight: 600;" id="stat-peak">--</span>
-                </div>
-            </div>
+    <!-- Running -->
+    <div id="progress-section" style="display:none;">
+        <div class="agc-prog-h">
+            <span id="progress-label">
+                <?php
+                /* translators: 1: processed products, 2: all products. */
+                echo wp_kses(sprintf(__('%1$s of %2$s products', 'agenticcart-core'), '<b id="stat-processed">0</b>', '<span id="stat-total">' . number_format_i18n($agenticcart_total_products) . '</span>'), array('b' => array('id' => true), 'span' => array('id' => true)));
+                ?>
+            </span>
+            <b id="progress-percent">0%</b>
         </div>
+        <div class="agc-meter ac-progress" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progress-bar" style="width:0%"></i></div>
+        <dl class="agc-facts">
+            <div><dt><?php esc_html_e('Synced', 'agenticcart-core'); ?></dt><dd id="stat-synced">0</dd></div>
+            <div><dt><?php esc_html_e('Skipped', 'agenticcart-core'); ?></dt><dd id="stat-skipped">0</dd></div>
+            <div><dt><?php esc_html_e('Errors', 'agenticcart-core'); ?></dt><dd id="stat-errors">0</dd></div>
+            <div><dt><?php esc_html_e('Time left', 'agenticcart-core'); ?></dt><dd id="stat-eta">--</dd></div>
+        </dl>
+        <p class="agc-hint"><?php esc_html_e('The sync runs on your server. You can leave this page.', 'agenticcart-core'); ?></p>
+        <details class="agc-details">
+            <summary><?php esc_html_e('Technical details', 'agenticcart-core'); ?></summary>
+            <dl class="agc-rows">
+                <div><dt><?php esc_html_e('Running for', 'agenticcart-core'); ?></dt><dd id="stat-elapsed">--</dd></div>
+                <div><dt><?php esc_html_e('Products per second', 'agenticcart-core'); ?></dt><dd id="stat-speed">--</dd></div>
+                <div><dt><?php esc_html_e('Batch', 'agenticcart-core'); ?></dt><dd><span id="stat-batch">0</span> / <span id="stat-batches">0</span></dd></div>
+                <div><dt><?php esc_html_e('Memory', 'agenticcart-core'); ?></dt><dd id="stat-memory">--</dd></div>
+                <div><dt><?php esc_html_e('Peak memory', 'agenticcart-core'); ?></dt><dd id="stat-peak">--</dd></div>
+            </dl>
+        </details>
+    </div>
 
-        <!-- Idle Section -->
-        <div id="idle-section">
-            <div class="ac-empty-state">
-                <div class="ac-empty-icon">
-                    <span class="dashicons dashicons-products"></span>
-                </div>
-                <h4 class="ac-empty-title"><?php esc_html_e('Ready to Sync', 'agenticcart-core'); ?></h4>
-                <p class="ac-empty-description">
-                    <?php
-                    /* translators: %s: number of products ready to sync. */
-                    echo wp_kses_post( sprintf( __( '%s products ready to sync', 'agenticcart-core' ), '<strong>' . number_format( $agenticcart_total_products ) . '</strong>' ) );
-                    ?>
-                </p>
-            </div>
+    <!-- Not run yet -->
+    <div id="idle-section">
+        <p class="agc-big"><?php echo esc_html(number_format_i18n($agenticcart_total_products)); ?></p>
+        <p class="agc-text"><?php echo esc_html(_n('published product will be sent to AgenticCart, with its variations, prices, stock, images and attributes.', 'published products will be sent to AgenticCart, with their variations, prices, stock, images and attributes.', $agenticcart_total_products, 'agenticcart-core')); ?></p>
+    </div>
+
+    <!-- Finished -->
+    <div id="completed-section" style="display:none;">
+        <div id="plan-limit-banner" class="agc-note warn" style="display:none;">
+            <?php AgenticCart_Admin::icon('alert'); ?>
+            <p><b><?php esc_html_e('The sync stopped at your plan limit.', 'agenticcart-core'); ?></b> <span id="plan-limit-message"><?php esc_html_e('Some products are over your plan limit. Upgrade to sync the rest, or remove products.', 'agenticcart-core'); ?></span></p>
+            <a class="agc-btn agc-btn-ghost agc-btn-sm" href="<?php echo esc_url(AgenticCart_Core::app_url('/app/subscription')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Upgrade plan', 'agenticcart-core'); ?><?php AgenticCart_Admin::icon('ext'); ?></a>
         </div>
-
-        <!-- Completed Section -->
-        <div id="completed-section" style="display:none;">
-            <div id="plan-limit-banner" class="ac-alert ac-alert-warning" style="display:none; margin-bottom: 24px;">
-                <span class="dashicons dashicons-warning ac-alert-icon"></span>
-                <div class="ac-alert-content">
-                    <div class="ac-alert-title"><?php esc_html_e('Sync stopped early - plan limit reached', 'agenticcart-core'); ?></div>
-                    <div class="ac-alert-message">
-                        <span id="plan-limit-message"><?php esc_html_e('Some products are over your plan limit - upgrade to keep syncing the rest, or remove products to continue.', 'agenticcart-core'); ?></span>
-                        <br>
-                        <a href="<?php echo esc_url( AgenticCart_Core::app_url( '/app/settings/subscription' ) ); ?>" target="_blank" rel="noopener noreferrer">
-                            <?php esc_html_e('Upgrade your plan on AgenticCart', 'agenticcart-core'); ?>
-                            <span class="dashicons dashicons-external" style="font-size:12px;width:12px;height:12px;"></span>
-                        </a>
-                    </div>
-                </div>
-            </div>
-            <div style="text-align: center; padding: 32px 0;">
-                <div id="completed-icon-wrap" style="width: 64px; height: 64px; margin: 0 auto 16px; background: var(--ac-success-light); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                    <span id="completed-icon" class="dashicons dashicons-yes-alt" style="font-size: 32px; width: 32px; height: 32px; color: var(--ac-success);"></span>
-                </div>
-                <h3 id="completed-title" style="margin: 0 0 24px; font-size: 20px;"><?php esc_html_e('Sync Completed!', 'agenticcart-core'); ?></h3>
-                <div style="display: flex; justify-content: center; gap: 48px; flex-wrap: wrap;">
-                    <div>
-                        <div style="font-size: 28px; font-weight: 600; color: var(--ac-success);" id="completed-synced">0</div>
-                        <div class="ac-text-sm ac-text-muted"><?php esc_html_e('Synced', 'agenticcart-core'); ?></div>
-                    </div>
-                    <div>
-                        <div style="font-size: 28px; font-weight: 600; color: var(--ac-warning);" id="completed-skipped">0</div>
-                        <div class="ac-text-sm ac-text-muted"><?php esc_html_e('Skipped', 'agenticcart-core'); ?></div>
-                    </div>
-                    <div>
-                        <div style="font-size: 28px; font-weight: 600; color: var(--ac-error);" id="completed-errors">0</div>
-                        <div class="ac-text-sm ac-text-muted"><?php esc_html_e('Errors', 'agenticcart-core'); ?></div>
-                    </div>
-                    <div>
-                        <div style="font-size: 28px; font-weight: 600;" id="completed-duration">--</div>
-                        <div class="ac-text-sm ac-text-muted"><?php esc_html_e('Duration', 'agenticcart-core'); ?></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Error Details -->
-            <div id="error-details" style="display:none; margin-top: 24px;">
-                <div class="ac-alert ac-alert-error">
-                    <span class="dashicons dashicons-warning ac-alert-icon"></span>
-                    <div class="ac-alert-content">
-                        <div class="ac-alert-title"><?php esc_html_e('Error Details', 'agenticcart-core'); ?></div>
-                        <div id="error-list" style="font-size: 13px; max-height: 150px; overflow-y: auto;"></div>
-                    </div>
-                </div>
-            </div>
+        <dl class="agc-facts">
+            <div><dt><?php esc_html_e('Synced', 'agenticcart-core'); ?></dt><dd id="completed-synced">0</dd></div>
+            <div><dt><?php esc_html_e('Skipped', 'agenticcart-core'); ?></dt><dd id="completed-skipped">0</dd></div>
+            <div><dt><?php esc_html_e('Errors', 'agenticcart-core'); ?></dt><dd id="completed-errors">0</dd></div>
+            <div><dt><?php esc_html_e('Duration', 'agenticcart-core'); ?></dt><dd id="completed-duration">--</dd></div>
+        </dl>
+        <div id="error-details" class="agc-errors" style="display:none;">
+            <b><?php esc_html_e('What went wrong', 'agenticcart-core'); ?></b>
+            <div id="error-list"></div>
         </div>
     </div>
-</div>
-
-<!-- Connection Info Card -->
-<div class="ac-card">
-    <div class="ac-card-header">
-        <h3 class="ac-card-title"><?php esc_html_e('Connection Info', 'agenticcart-core'); ?></h3>
-    </div>
-    <div class="ac-card-body" style="padding: 0;">
-        <table class="ac-table">
-            <tbody>
-                <tr>
-                    <td style="width: 150px;"><strong><?php esc_html_e('API URL', 'agenticcart-core'); ?></strong></td>
-                    <td><code class="ac-font-mono"><?php echo esc_html($agenticcart_api_client->get_api_url()); ?></code></td>
-                </tr>
-                <tr>
-                    <td><strong><?php esc_html_e('Domain', 'agenticcart-core'); ?></strong></td>
-                    <td><code class="ac-font-mono"><?php echo esc_html($agenticcart_api_client->get_domain()); ?></code></td>
-                </tr>
-                <tr>
-                    <td><strong><?php esc_html_e('License', 'agenticcart-core'); ?></strong></td>
-                    <td>
-                        <?php if ($agenticcart_api_client->has_license_key()): ?>
-                            <span class="ac-badge ac-badge-success"><?php esc_html_e('Configured', 'agenticcart-core'); ?></span>
-                        <?php else: ?>
-                            <span class="ac-badge ac-badge-error"><?php esc_html_e('Not Configured', 'agenticcart-core'); ?></span>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-                <tr>
-                    <td><strong><?php esc_html_e('Products', 'agenticcart-core'); ?></strong></td>
-                    <td><?php echo esc_html( number_format( $agenticcart_total_products ) ); ?></td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-</div>
+</section>
 
 <?php // The sync UI lives in assets/admin/sync.js, enqueued in core/plugin.php. ?>
 
 <?php
 // Include layout end
 include plugin_dir_path(__FILE__) . 'partials/layout-end.php';
-?>
