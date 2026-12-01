@@ -123,6 +123,55 @@ class AgenticCart_API_Client {
      * @param string $sync_mode Sync intent: 'bulk' (full/manual sync) or 'realtime' (hook-triggered delta sync)
      * @return array Response with success status and details
      */
+    /**
+     * Send the shop's settings alone, without products: after something changed that is not a product (the
+     * shipping zones). One short attempt - the same settings travel with every product sync anyway.
+     *
+     * @return array{success: bool, error?: string}
+     */
+    public function push_settings() {
+        if (empty($this->license_key)) {
+            return ['success' => false, 'error' => 'no license key'];
+        }
+        if (self::host_taken_by_other_site(true)) {
+            return ['success' => false, 'error' => self::host_taken_message()];
+        }
+        $version_data = [
+            'p' => defined('AGENTICCART_VERSION') ? AGENTICCART_VERSION : null,
+            'wp' => get_bloginfo('version'),
+            'wc' => defined('WC_VERSION') ? WC_VERSION : null
+        ];
+        $store_settings = AgenticCart_Core::get_woocommerce_store_settings();
+        // read again: the settings are cached for the request, and the zones changed during it
+        $store_settings['shipping_zones'] = AgenticCart_Core::fresh_shipping_zones();
+        $response = wp_remote_post($this->api_url . '/api/products/raw-sync.php', [
+            'headers' => [
+                'Content-Type' => 'application/json',
+                'X-License-Key' => $this->license_key
+            ],
+            'body' => wp_json_encode([
+                'domain' => $this->domain,
+                'products' => [],
+                'settings_only' => true,
+                'install_url' => self::install_url(),
+                'integration' => [
+                    'type' => 'woocommerce',
+                    'name' => 'AgenticCart Core',
+                    'version' => wp_json_encode($version_data),
+                    'settings' => map_deep($store_settings, 'sanitize_text_field')
+                ]
+            ]),
+            'timeout' => min(max(1, $this->timeout), 10),
+            'sslverify' => $this->ssl_verify,
+            'data_format' => 'body'
+        ]);
+        if (is_wp_error($response)) {
+            return ['success' => false, 'error' => $response->get_error_message()];
+        }
+        $code = (int) wp_remote_retrieve_response_code($response);
+        return $code >= 200 && $code < 300 ? ['success' => true] : ['success' => false, 'error' => 'HTTP ' . $code];
+    }
+
     public function sync_raw_products($products, $sync_complete = false, $total_products = 0, $chunk_size = 50, $sync_session_token = null, $sync_mode = 'bulk') {
         if (empty($this->license_key)) {
             return [

@@ -6,7 +6,7 @@ Tested up to: 7.2
 Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 11.3
-Stable tag: 2.9.0
+Stable tag: 2.9.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -117,6 +117,11 @@ The logged-in wishlist is included in WordPress personal-data exports and remove
 4. Settings: the store connection, your license key and what AgenticCart may do in your shop.
 
 == Changelog ==
+
+= 2.9.1 =
+* New: your WooCommerce shipping costs can go to Google Merchant Center. When you connect Merchant Center in AgenticCart, it proposes your shipping zones as Google shipping settings and writes them only after you confirm, and only into an account that has no shipping of its own.
+* New: when you change a shipping zone or its costs, AgenticCart learns about it right away and keeps the shipping it wrote in Merchant Center up to date.
+* The countries you sell and ship to (WooCommerce › Settings › General) are preselected as the countries of your ChatGPT and Google product feeds.
 
 = 2.9.0 =
 * New: a preview before you connect. The plugin shows your own products the way an AI assistant offers them, and what your product data still lacks. It is made on your site and sends nothing.

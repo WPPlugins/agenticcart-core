@@ -3,7 +3,7 @@
  * Plugin Name: AgenticCart – Sell in ChatGPT, Claude & Gemini for WooCommerce
  * Plugin URI: https://agenticcart.ai
  * Description: Sell your WooCommerce products inside ChatGPT, Claude and Gemini through AgenticCart: catalog sync, cart hand-off to your checkout and order reports.
- * Version: 2.9.0
+ * Version: 2.9.1
  * Author: AgenticCart
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -561,8 +561,99 @@ class AgenticCart_Core {
             $settings['shop_postcode'] = $store_postcode;
         }
 
+        // The countries the shop ships to (WooCommerce > Settings > General: selling and shipping locations),
+        // preselected as the ChatGPT feed's target countries. "Sell to all countries" says nothing specific,
+        // so a list longer than 60 countries is not sent.
+        if (function_exists('WC') && WC() && isset(WC()->countries) && is_object(WC()->countries)) {
+            $ship_to = WC()->countries->get_shipping_countries();
+            if (is_array($ship_to) && !empty($ship_to) && count($ship_to) <= 60) {
+                $settings['sell_countries'] = array_keys($ship_to);
+            }
+        }
+
+        // The shop's shipping zones and their costs (TODO.md §134): AgenticCart proposes them as the shipping
+        // settings in the merchant's Google Merchant Center, and writes them there only when the merchant confirms.
+        $settings['shipping_zones'] = self::get_shipping_zones();
+
         $cached = self::normalize_store_settings($settings);
         return $cached;
+    }
+
+    /** The zones as they are now, in the shape that is sent (the store settings themselves are cached per request). */
+    public static function fresh_shipping_zones() {
+        return self::normalize_shipping_zones(self::get_shipping_zones());
+    }
+
+    /**
+     * WooCommerce shipping zones in a plain shape: where each zone ships to and what its enabled methods cost.
+     * Costs are sent as WooCommerce stores them (a number, or a formula such as "10 + 2 * [qty]"); the server
+     * decides what it can turn into a Google shipping rate. Bounded: 30 zones, 10 methods each.
+     *
+     * @return array|null
+     */
+    private static function get_shipping_zones() {
+        if (!class_exists('WC_Shipping_Zones') || !class_exists('WC_Shipping_Zone') || !function_exists('WC')) {
+            return null;
+        }
+        $continents = (WC() && isset(WC()->countries) && is_object(WC()->countries)) ? WC()->countries->get_continents() : array();
+        $zones = array();
+        $raw = WC_Shipping_Zones::get_zones();
+        // Zone 0 ("Locations not covered by your other zones") comes last, as WooCommerce matches it last.
+        $rest = new WC_Shipping_Zone(0);
+        $raw[] = array('id' => 0, 'zone_name' => $rest->get_zone_name(), 'zone_locations' => array(), 'shipping_methods' => $rest->get_shipping_methods(true));
+        foreach (array_slice($raw, 0, 30) as $z) {
+            $countries = array();
+            $partial = false;
+            foreach ((array) ($z['zone_locations'] ?? array()) as $loc) {
+                $type = is_object($loc) ? (string) $loc->type : '';
+                $code = is_object($loc) ? (string) $loc->code : '';
+                if ('country' === $type) {
+                    $countries[] = $code;
+                } elseif ('continent' === $type && isset($continents[$code]['countries'])) {
+                    $countries = array_merge($countries, (array) $continents[$code]['countries']);
+                } elseif ('state' === $type) {
+                    $countries[] = strtok($code, ':');
+                    $partial = true;     // only part of that country
+                } elseif ('postcode' === $type) {
+                    $partial = true;
+                }
+            }
+            $methods = array();
+            foreach ((array) ($z['shipping_methods'] ?? array()) as $m) {
+                if (!is_object($m) || 'yes' !== $m->enabled || count($methods) >= 10) {
+                    continue;
+                }
+                $row = array('type' => (string) $m->id, 'title' => (string) $m->get_title());
+                if ('flat_rate' === $m->id) {
+                    $row['cost'] = (string) $m->get_option('cost');
+                    $row['tax_status'] = (string) $m->get_option('tax_status');
+                    // costs per shipping class make the rate depend on the cart: not one flat rate
+                    foreach ((array) $m->instance_settings as $k => $v) {
+                        if (0 === strpos((string) $k, 'class_cost_') && '' !== trim((string) $v)) {
+                            $row['class_costs'] = true;
+                            break;
+                        }
+                    }
+                } elseif ('free_shipping' === $m->id) {
+                    $row['requires'] = (string) $m->get_option('requires');
+                    $row['min_amount'] = (string) $m->get_option('min_amount');
+                }
+                $methods[] = $row;
+            }
+            $zones[] = array(
+                'id' => (int) ($z['id'] ?? $z['zone_id'] ?? 0),
+                'name' => (string) ($z['zone_name'] ?? ''),
+                'countries' => array_values(array_unique($countries)),
+                'partial' => $partial,
+                'rest' => 0 === (int) ($z['id'] ?? $z['zone_id'] ?? 0),
+                'methods' => $methods,
+            );
+        }
+        return array(
+            'zones' => $zones,
+            'prices_include_tax' => function_exists('wc_prices_include_tax') ? wc_prices_include_tax() : null,
+            'calc_taxes' => function_exists('wc_tax_enabled') ? wc_tax_enabled() : null,
+        );
     }
 
     /**
@@ -983,9 +1074,77 @@ class AgenticCart_Core {
         $normalized['weight_unit'] = in_array($weight_unit, $allowed_weight_units, true) ? $weight_unit : 'kg';
         $normalized['dimension_unit'] = in_array($dimension_unit, $allowed_dimension_units, true) ? $dimension_unit : 'cm';
         $normalized['shop_country'] = preg_match('/^[A-Z]{2}$/', (string) $shop_country) ? $shop_country : null;
+
+        $sell_countries = array();
+        if (isset($normalized['sell_countries']) && is_array($normalized['sell_countries'])) {
+            foreach ($normalized['sell_countries'] as $code) {
+                $code = strtoupper(sanitize_text_field((string) $code));
+                if (preg_match('/^[A-Z]{2}$/', $code) && !in_array($code, $sell_countries, true)) {
+                    $sell_countries[] = $code;
+                }
+            }
+        }
+        $normalized['sell_countries'] = !empty($sell_countries) ? array_slice($sell_countries, 0, 60) : null;
         $normalized['return_window_days'] = null !== $return_window_days ? $return_window_days : null;
+        $normalized['shipping_zones'] = self::normalize_shipping_zones($normalized['shipping_zones'] ?? null);
 
         return $normalized;
+    }
+
+    /** Only the shape get_shipping_zones() builds, every text sanitized; anything else becomes null. */
+    private static function normalize_shipping_zones($in) {
+        if (!is_array($in) || !isset($in['zones']) || !is_array($in['zones'])) {
+            return null;
+        }
+        $types = array('flat_rate', 'free_shipping', 'local_pickup', 'pickup_location');
+        $zones = array();
+        foreach (array_slice($in['zones'], 0, 30) as $z) {
+            if (!is_array($z)) {
+                continue;
+            }
+            $countries = array();
+            foreach ((array) ($z['countries'] ?? array()) as $c) {
+                $c = strtoupper(sanitize_text_field((string) $c));
+                if (preg_match('/^[A-Z]{2}$/', $c)) {
+                    $countries[] = $c;
+                }
+            }
+            $methods = array();
+            foreach (array_slice((array) ($z['methods'] ?? array()), 0, 10) as $m) {
+                if (!is_array($m)) {
+                    continue;
+                }
+                $type = sanitize_key((string) ($m['type'] ?? ''));
+                $row = array('type' => in_array($type, $types, true) ? $type : 'other', 'title' => mb_substr(sanitize_text_field((string) ($m['title'] ?? '')), 0, 80));
+                foreach (array('cost', 'min_amount') as $k) {
+                    if (isset($m[$k])) {
+                        $row[$k] = mb_substr(sanitize_text_field((string) $m[$k]), 0, 80);
+                    }
+                }
+                foreach (array('requires', 'tax_status') as $k) {
+                    if (isset($m[$k])) {
+                        $row[$k] = sanitize_key((string) $m[$k]);
+                    }
+                }
+                if (!empty($m['class_costs'])) {
+                    $row['class_costs'] = true;
+                }
+                $methods[] = $row;
+            }
+            $zones[] = array(
+                'id' => absint($z['id'] ?? 0),
+                'name' => mb_substr(sanitize_text_field((string) ($z['name'] ?? '')), 0, 80),
+                'countries' => array_slice(array_values(array_unique($countries)), 0, 250),
+                'partial' => !empty($z['partial']),
+                'rest' => !empty($z['rest']),
+                'methods' => $methods,
+            );
+        }
+        return array(
+            'zones' => $zones,
+            'prices_include_tax' => isset($in['prices_include_tax']) ? (bool) $in['prices_include_tax'] : null,
+            'calc_taxes' => isset($in['calc_taxes']) ? (bool) $in['calc_taxes'] : null,
+        );
     }
 
     /**

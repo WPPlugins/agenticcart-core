@@ -145,6 +145,18 @@ class AgenticCart_Product_Hooks {
         // Shutdown hook to process debounced syncs
         add_action('shutdown', [$this, 'process_pending_syncs'], 10);
 
+        // Shipping zones (TODO.md §134): a change is sent right away, so the merchant's Google Merchant Center
+        // shipping can follow. A zone, its regions and its methods are saved through different paths; the method's
+        // costs live in an option per method instance.
+        add_action('woocommerce_after_shipping_zone_object_save', [$this, 'on_shipping_change'], 10, 0);
+        add_action('woocommerce_delete_shipping_zone', [$this, 'on_shipping_change'], 10, 0);
+        add_action('woocommerce_shipping_zone_method_added', [$this, 'on_shipping_change'], 10, 0);
+        add_action('woocommerce_shipping_zone_method_deleted', [$this, 'on_shipping_change'], 10, 0);
+        add_action('woocommerce_shipping_zone_method_status_toggled', [$this, 'on_shipping_change'], 10, 0);
+        add_action('updated_option', [$this, 'on_shipping_option'], 10, 1);
+        add_action('added_option', [$this, 'on_shipping_option'], 10, 1);
+        add_action('shutdown', [$this, 'push_shipping_change'], 20);
+
         // Retry queue handler. Registered here rather than unconditionally,
         // because a store that is no longer connected or licensed has nothing
         // to retry against - should_enable_hooks() has already gated that.
@@ -456,6 +468,33 @@ class AgenticCart_Product_Hooks {
         // Add to pending queue if not already there
         if (!in_array($product_id, $this->pending_syncs, true)) {
             $this->pending_syncs[] = $product_id;
+        }
+    }
+
+    /** @var bool a shipping zone or one of its methods changed in this request */
+    private $shipping_changed = false;
+
+    public function on_shipping_change() {
+        $this->shipping_changed = true;
+    }
+
+    /** A shipping method's own settings (cost, minimum amount) are an option named after the method and its instance. */
+    public function on_shipping_option($option) {
+        if (is_string($option) && preg_match('/^woocommerce_(flat_rate|free_shipping|local_pickup)_\d+_settings$/', $option)) {
+            $this->shipping_changed = true;
+        }
+    }
+
+    /** Once per request, after everything is saved: the shop's settings with the zones as they are now. */
+    public function push_shipping_change() {
+        if (!$this->shipping_changed) {
+            return;
+        }
+        $this->shipping_changed = false;
+        $result = $this->get_api_client()->push_settings();   // loads the client's file on first use
+        if (empty($result['success'])) {
+            // Not lost: the zones also travel with every product sync.
+            AgenticCart_Core::debug_log('[AgenticCart] Shipping zones not sent right away: ' . (string) ($result['error'] ?? 'unknown'));
         }
     }
 
